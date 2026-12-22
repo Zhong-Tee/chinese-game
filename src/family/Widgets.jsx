@@ -45,7 +45,7 @@ export function Avatar({ index }) {
   )
 }
 
-export function Cards({ cards, pick, selection = [], latest = false, disabled = false }) {
+export function Cards({ cards, pick, selection = [], latest = false, highlight, disabled = false }) {
   return (
     <div className="fg-cards">
       {cards.map((id, i) => {
@@ -68,7 +68,7 @@ export function Cards({ cards, pick, selection = [], latest = false, disabled = 
             className={
               'fg-card suit-' +
               color +
-              (latest && i === cards.length - 1 ? ' latest' : '') +
+              ((latest && i === cards.length - 1) || id === highlight ? ' latest' : '') +
               (order ? ' selected' : '')
             }
             disabled={pick ? disabled : undefined}

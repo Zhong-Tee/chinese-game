@@ -16,10 +16,15 @@ import {
   UserPlus,
 } from 'lucide-react'
 import { Avatar, Cards, Friends, Header, Modal, Scanner } from './Widgets'
-import Settings from './Settings'
+import Settings, { RuleList } from './Settings'
 import Play from './Play'
 import { invitation, inviteLink, useRoom } from './useRoom'
-import { avatarSheets, avatarsPerSheet, validAvatar } from '../../supabase/functions/family-game/options'
+import {
+  avatarSheets,
+  avatarsPerSheet,
+  validAvatar,
+  levels,
+} from '../../supabase/functions/family-game/options'
 import '@fontsource/mali/700.css'
 import './family.css'
 
@@ -116,6 +121,10 @@ function Lobby({ room, settings, leave, send, busy, notify, saveProfile, error }
             )
           })}
         </div>
+        <div className="fg-level">
+          {levels[room.settings.level]} · คนละ {room.settings.deal} ใบ ·{' '}
+          {room.settings.reveal ? 'ขอเปลี่ยนแล้วเปิดทั้งมือ' : 'ขอเปลี่ยนแบบซ่อนไพ่'}
+        </div>
         <p className="fg-info">พร้อมแล้ว {ready} คน</p>
         {host ? (
           <button
@@ -156,15 +165,20 @@ function Help({ close }) {
       <Friends />
       <h2>วิธีเล่นใครไม่รู้</h2>
       <ol className="fg-help">
-        <li>ดูการ์ดเริ่มต้น แล้วลองหากฎลับจากสัตว์ สี หรือเลข</li>
-        <li>เมื่อถึงตา แตะการ์ดตามลำดับแล้วกดลงการ์ด แตะซ้ำเพื่อยกเลิก กรรมการตรวจทีละใบต่อจากใบล่าสุด</li>
+        <li>เริ่มด้วยไพ่คนละ 7 ใบ ดูใบเปิดแล้วลองหากฎลับจากสัตว์ สี เลข หรือลำดับ</li>
+        <li>แตะเลือกหนึ่งใบหรือหลายใบตามลำดับ แตะซ้ำเพื่อยกเลิก ถ้าลงผิดแม้แต่ใบเดียวจะได้คืนทั้งชุด</li>
         <li>
-          ถ้าผิดแม้แต่ใบเดียว จะคืนทั้งชุด ถ้าคิดว่าลงไม่ได้เลยให้ขอเปลี่ยนทั้งมือ
-          ขอเปลี่ยนผิดอาจต้องจั่วเพิ่มตามที่ตั้งไว้
+          ถ้าคิดว่าลงไม่ได้ ให้ขอเปลี่ยนโดยเปิดทั้งมือ ถ้าคิดถูกจะได้ไพ่ใหม่น้อยลง 1 ใบ
+          ถ้าเหลือใบเดียวจะได้ทายกฎเลย
         </li>
-        <li>คนที่หมดมือก่อนมีสิทธิ์ทายกฎก่อน ถ้าครบเวลารวม คนที่เหลือน้อยที่สุดได้ทายก่อน</li>
-        <li>ทายผิดหรือหมดเวลาให้คนถัดไปทาย วนจนมีคนตอบถูกและชนะทันที</li>
+        <li>ถ้ายังลงได้ กรรมการจะลงให้ 1 ใบ แล้วจั่วใบใหม่ให้แทน</li>
+        <li>
+          ไพ่หมดมือได้ทายก่อน เลือก 1 ใน 3 ข้อเป็นความลับ ถ้าผิดหรือหมดเวลา ส่งชุดเดิมให้คนถัดไป
+          ใครทายถูกชนะทันที
+        </li>
       </ol>
+      <p>เจ้าของห้องปรับกติกาได้ ถ้าเปิดเวลารวม เมื่อครบเวลาคนที่เหลือไพ่น้อยที่สุดจะได้ทายก่อน</p>
+      <RuleList />
       <button className="fg-btn" onClick={close}>
         เข้าใจแล้ว
       </button>

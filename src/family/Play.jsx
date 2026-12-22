@@ -21,15 +21,25 @@ function Notice({ room, now, active }) {
     denied: 'ยังมีการ์ดที่ลงได้',
   }
   const penalty =
-    notice.kind === 'invalid' ? settings.wrong : notice.kind === 'denied' ? settings.exchange : 0
+    notice.kind === 'invalid' ? settings.wrong : notice.kind === 'denied' ? Math.max(0, settings.exchange) : 0
   return (
     <div className="fg-shade" role="status">
       <div className="fg-paper fg-notice">
         <Friends />
         <h2>{text[notice.kind]}</h2>
-        {notice.cards && <Cards cards={notice.cards} />}
+        {notice.cards && <Cards cards={notice.cards} highlight={notice.played} />}
+        {notice.kind === 'swap' && (
+          <p>
+            {room.phase === 'guess'
+              ? 'หมดมือแล้ว ได้ทายกฎก่อน!'
+              : settings.fewer
+                ? 'รับไพ่ใหม่น้อยลง 1 ใบ'
+                : 'รับไพ่ใหม่เท่าเดิม'}
+          </p>
+        )}
+        {notice.played != null && <p>กรรมการลงให้ 1 ใบ แล้วจั่วทดแทน 1 ใบ</p>}
         <div className="fg-transfer">
-          {from && (
+          {from && from.id !== active.id && (
             <>
               <div>
                 <Avatar index={from.avatar} />
@@ -55,6 +65,7 @@ function Turn({ room, clock, send, busy }) {
   const [selection, set] = useState([])
   const [index, choose] = useState(-1)
   const [full, expand] = useState(false)
+  const [trading, confirmTrade] = useState(false)
   const { players, me, phase, settings, board, hand, active, until, end, unlock } = room
   const current = players.find((p) => p.id === active)
   const mine = active === me
@@ -97,7 +108,12 @@ function Turn({ room, clock, send, busy }) {
         {board.length === 1 && <div className="fg-hint">เริ่มจากใบนี้ ลองหากฎลับจากสัตว์ สี หรือเลข</div>}
       </section>
       <div className="fg-dock">
-        {guess ? (
+        {guess && !mine ? (
+          <section className="fg-paper fg-guess">
+            <h2>รอ {current.name} ทายกฎ</h2>
+            <p>ถ้าทายผิด คนถัดไปจะได้เลือกจาก 3 ข้อเดิม</p>
+          </section>
+        ) : guess ? (
           <section className="fg-paper fg-guess">
             <h2>กฎลับคือข้อไหน?</h2>
             {room.options.map((label, i) => (
@@ -115,7 +131,7 @@ function Turn({ room, clock, send, busy }) {
               disabled={!mine || blocked || index < 0}
               onClick={() => send('guess', { index })}
             >
-              {mine ? 'ยืนยันคำตอบ' : 'รอ ' + current.name + ' ทายกฎ'}
+              ยืนยันคำตอบ
             </button>
           </section>
         ) : (
@@ -129,7 +145,7 @@ function Turn({ room, clock, send, busy }) {
               </div>
             </section>
             <div className="fg-actions">
-              <button className="fg-btn mint" disabled={!mine || blocked} onClick={() => send('swap')}>
+              <button className="fg-btn mint" disabled={!mine || blocked} onClick={() => confirmTrade(true)}>
                 <Shuffle />
                 เปลี่ยนการ์ด
               </button>
@@ -145,6 +161,37 @@ function Turn({ room, clock, send, busy }) {
           </>
         )}
       </div>
+      {trading && (
+        <Modal close={() => confirmTrade(false)}>
+          <h2>ไม่มีใบไหนลงได้เลยใช่ไหม?</h2>
+          <Cards cards={hand} />
+          <p>
+            {settings.reveal
+              ? 'ทุกคนจะเห็นไพ่ในมือชุดนี้ ' + settings.showSwap + ' วินาที'
+              : 'คนอื่นจะไม่เห็นไพ่ทั้งมือ'}
+          </p>
+          <p>
+            ถ้าคิดถูก{' '}
+            {settings.fewer && hand.length === 1
+              ? 'ได้ทายกฎทันที'
+              : 'รับไพ่ใหม่ ' + (hand.length - settings.fewer) + ' ใบ'}
+          </p>
+          <p>
+            ถ้ายังลงได้{' '}
+            {settings.exchange === -1
+              ? 'กรรมการจะลงให้ 1 ใบ แล้วจั่วทดแทน'
+              : settings.exchange
+                ? 'ต้องจั่วเพิ่ม ' + settings.exchange + ' ใบ'
+                : 'ผ่านตาโดยไม่เปลี่ยนไพ่'}
+          </p>
+          <button className="fg-btn" disabled={blocked || !mine} onClick={() => send('swap')}>
+            ยืนยันเปลี่ยนทั้งมือ
+          </button>
+          <button className="fg-btn mint" onClick={() => confirmTrade(false)}>
+            กลับไปเลือกไพ่
+          </button>
+        </Modal>
+      )}
       {full && (
         <Modal close={() => expand(false)}>
           <h2>การ์ดที่ผ่าน · {board.length} ใบ</h2>

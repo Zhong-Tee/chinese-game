@@ -363,6 +363,29 @@
 .fg-setting select {
   padding: 0.45em 0.18em;
 }
+.fg-level,
+.fg-rules {
+  margin: 0.55em 0;
+  font-size: 0.87em;
+  color: #79451c;
+}
+.fg-rules {
+  text-align: left;
+  border-radius: 14px;
+  background: #ffe9bf;
+  padding: 0.55em 0.85em;
+}
+.fg-rules summary {
+  cursor: pointer;
+  color: #28622c;
+}
+.fg-rules ol {
+  padding-left: 1.7em;
+  margin: 0.4em 0 1em;
+}
+.fg-rules li {
+  margin-bottom: 0.3em;
+}
 .fg-step,
 .fg-options {
   display: flex;

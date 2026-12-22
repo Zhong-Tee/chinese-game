@@ -1,4 +1,6 @@
 import { defaults, ranges, validAvatar } from './options.js'
+import { rules } from './rules.js'
+export { rules }
 
 export class GameError extends Error {}
 function check(ok, message = 'คำสั่งไม่ถูกต้อง') {
@@ -20,23 +22,18 @@ function settings(input = {}) {
 export function card(id) {
   return { animal: Math.floor(id / 20) % 4, color: Math.floor(id / 5) % 4, number: (id % 5) + 1 }
 }
-export const rules = [
-  [1, 'สีห้ามซ้ำใบก่อนหน้า', (a, b) => a.color !== b.color],
-  [1, 'สัตว์ห้ามซ้ำใบก่อนหน้า', (a, b) => a.animal !== b.animal],
-  [1, 'เลขห้ามซ้ำใบก่อนหน้า', (a, b) => a.number !== b.number],
-  [2, 'สลับเลขคู่กับเลขคี่', (a, b) => a.number % 2 !== b.number % 2],
-  [2, 'ต้องเป็นสีเดียวกัน', (a, b) => a.color === b.color],
-  [2, 'ต้องเป็นสัตว์ชนิดเดียวกัน', (a, b) => a.animal === b.animal],
-  [3, 'สีและสัตว์ต้องเปลี่ยนทั้งคู่', (a, b) => a.color !== b.color && a.animal !== b.animal],
-  [3, 'เลขกับสีต้องเปลี่ยนทั้งคู่', (a, b) => a.number !== b.number && a.color !== b.color],
-  [3, 'เลขกับสัตว์ต้องเปลี่ยนทั้งคู่', (a, b) => a.number !== b.number && a.animal !== b.animal],
-  [4, 'เลขต้องต่างกัน 1', (a, b) => Math.abs(a.number - b.number) === 1],
-  [4, 'สีเดิมหรือเลขเดิมก็ได้', (a, b) => a.color === b.color || a.number === b.number],
-  [4, 'สัตว์เดิมหรือเลขเดิมก็ได้', (a, b) => a.animal === b.animal || a.number === b.number],
-  [5, 'สลับคู่คี่และเปลี่ยนสี', (a, b) => a.color !== b.color && a.number % 2 !== b.number % 2],
-  [5, 'เลขต่างกันอย่างน้อย 2', (a, b) => Math.abs(a.number - b.number) >= 2],
-  [5, 'สีเดิมแต่ต้องเปลี่ยนสัตว์', (a, b) => a.color === b.color && a.animal !== b.animal],
-]
+
+// The first clue only has to meet rules independent of earlier cards.
+export function fits(rule, board, id, index = board.length) {
+  const [level, , valid, checksPosition] = rules[rule]
+  if (index === 0 && level > 2 && !checksPosition) return true
+  return valid(
+    index ? card(board[index - 1]) : null,
+    card(id),
+    index >= 2 ? card(board[index - 2]) : null,
+    index + 1,
+  )
+}
 
 function random(n) {
   return Math.floor((crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296) * n)
@@ -48,12 +45,13 @@ function shuffle(list) {
   }
   return list
 }
+function pack(room) {
+  const start = room.pack++ * 80
+  return shuffle(Array.from({ length: 80 }, (_, i) => start + i))
+}
 function draw(room, n) {
   return Array.from({ length: n }, () => {
-    if (!room.deck.length) {
-      const start = room.pack++ * 80
-      room.deck = shuffle(Array.from({ length: 80 }, (_, i) => start + i))
-    }
+    if (!room.deck.length) room.deck = pack(room)
     return room.deck.pop()
   })
 }
@@ -118,21 +116,31 @@ function start(room, now) {
   const eligible = rules.map((_, i) => i).filter((i) => !s.level || rules[i][0] === s.level)
   room.rule = shuffle(eligible)[0]
   room.phase = 'play'
-  room.board = draw(room, 1)
+  // Reserve a legal clue before dealing, even for a full ten-seat table.
+  room.deck = pack(room)
+  const clue = room.deck.findIndex((id) => fits(room.rule, [], id))
+  room.board = room.deck.splice(clue, 1)
+  shuffle(room.deck)
   for (const p of room.players) p.hand = draw(room, s.deal)
   turn(room, room.players[random(room.players.length)].id, now, { kind: 'start' }, s.countdown)
   room.end = s.total ? room.unlock + s.total * 60000 : 0
 }
 
-function beginGuess(room, id, now) {
-  // Prefer distractors already contradicted by at least one pair on the board.
-  const others = shuffle(rules.map((_, i) => i).filter((i) => i !== room.rule))
-  const fits = (i) => room.board.every((x, j, b) => !j || rules[i][2](card(b[j - 1]), card(x)))
-  others.sort((a, b) => Number(fits(a)) - Number(fits(b)))
+function beginGuess(room, id, now, notice = null) {
+  const mode = room.settings.decoys
+  const others = shuffle(
+    rules
+      .map((_, i) => i)
+      .filter((i) => i !== room.rule && (mode !== 1 || rules[i][0] === rules[room.rule][0])),
+  )
+  if (mode === 2) {
+    const matches = rules.map((_, i) => room.board.every((x, j, b) => fits(i, b, x, j)))
+    others.sort((a, b) => Number(matches[a]) - Number(matches[b]))
+  }
   room.options = shuffle([room.rule, ...others.slice(0, 2)])
   room.phase = 'guess'
   room.end = 0
-  turn(room, id, now)
+  turn(room, id, now, notice, notice ? room.settings.showSwap : 0)
 }
 
 function remove(room, p, now) {
@@ -210,13 +218,19 @@ function action(room, p, req, now) {
     } else turn(room, following, now, { kind: 'miss', from: p.id }, 3)
     return
   }
-  let last = room.board.at(-1)
-  const valid = (id) => rules[room.rule][2](card(last), card(id))
   if (req.action === 'swap') {
-    const wrong = p.hand.some(valid)
-    if (wrong) p.hand.push(...draw(room, s.exchange))
-    else p.hand = draw(room, p.hand.length)
-    turn(room, following, now, { kind: wrong ? 'denied' : 'swap', from: p.id }, s.showSwap)
+    const playable = p.hand.filter((id) => fits(room.rule, room.board, id))
+    const notice = { kind: playable.length ? 'denied' : 'swap', from: p.id }
+    if (s.reveal) notice.cards = [...p.hand]
+    if (!playable.length) {
+      p.hand = draw(room, p.hand.length - s.fewer)
+      if (!p.hand.length) return beginGuess(room, p.id, now, notice)
+    } else if (s.exchange === -1) {
+      notice.played = playable[random(playable.length)]
+      room.board.push(notice.played)
+      p.hand = p.hand.filter((id) => id !== notice.played).concat(draw(room, 1))
+    } else p.hand.push(...draw(room, s.exchange))
+    turn(room, following, now, notice, s.showSwap)
     return
   }
   const ids = req.cards
@@ -229,15 +243,15 @@ function action(room, p, req, now) {
       ids.every((id) => p.hand.includes(id)),
     'เลือกการ์ดใหม่อีกครั้ง',
   )
-  for (const id of ids) {
-    if (!valid(id)) {
+  const board = room.board.concat(ids)
+  for (let i = room.board.length; i < board.length; i++) {
+    if (!fits(room.rule, board, board[i], i)) {
       p.hand.push(...draw(room, s.wrong))
       turn(room, following, now, { kind: 'invalid', from: p.id, cards: ids }, s.showWrong)
       return
     }
-    last = id
   }
-  room.board.push(...ids)
+  room.board = board
   p.hand = p.hand.filter((id) => !ids.includes(id))
   if (!p.hand.length) beginGuess(room, p.id, now)
   else turn(room, following, now, { kind: 'pass', from: p.id, count: ids.length }, s.pause)
@@ -272,7 +286,7 @@ function view(r, p, now) {
     hand: p.hand,
     now,
     notice: now < unlock ? r.notice : null,
-    options: phase === 'guess' ? r.options.map((i) => rules[i][1]) : [],
+    options: phase === 'guess' && active === p.id ? r.options.map((i) => rules[i][1]) : [],
     answer: phase === 'won' ? rules[r.rule][1] : null,
   }
 }
@@ -295,6 +309,10 @@ export function update(room, req, now = Date.now()) {
     changed = true
   }
   check(room, 'ไม่พบห้องหรือห้องหมดอายุแล้ว')
+  // Existing rooms keep their pre-update trade and answer settings.
+  room.settings.fewer ??= 0
+  room.settings.reveal ??= 0
+  room.settings.decoys ??= 2
   let p = room.players.find((x) => x.token === req.token)
   if (!p && req.action === 'join') {
     check(room.phase === 'lobby', 'เกมเริ่มแล้ว รอรอบถัดไปนะ')
