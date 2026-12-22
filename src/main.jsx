@@ -6,7 +6,11 @@ import { initializeStandaloneViewport } from './utils/standaloneViewport'
 
 initializeTheme()
 initializeStandaloneViewport()
-import App from './App.jsx'
+const family = new URLSearchParams(window.location.search).has('family')
+if (family) document.title = 'ใครไม่รู้ · Family Games'
+const { default: App } = family
+  ? await import('./family/Family.jsx')
+  : await import('./App.jsx')
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

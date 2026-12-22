@@ -129,6 +129,9 @@ export default function Login({ setPage, setUser, fetchInitialData, fetchUserSet
           ต้องกรอกชื่อและรหัสผ่าน แล้วกดปุ่ม สมัคร
         </p>
       </form>
+      <a href="?family" className="mt-5 rounded-full bg-amber-100 px-5 py-3 font-bold text-amber-950">
+        🐼 Family Games · เล่นโดยไม่ต้องสมัคร
+      </a>
     </div>
   );
 }

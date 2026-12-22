@@ -9,7 +9,6 @@ import CoinIcon from './CoinIcon';
 import GiftBox from './GiftBox';
 import HubLevelScheduleBar from './HubLevelScheduleBar';
 import { HubNavIcon } from './HubNavIcons';
-import fightBtnImg from '../../game/icon/fight-btn.png';
 import gameLogoImg from '../../game/word fighter.png?v=3';
 import packageInfo from '../../package.json';
 import { syncTodayMissionProgress } from '../utils/dailyMissionStorage';
@@ -515,7 +514,7 @@ export default function Dashboard({
         </div>
       </div>
 
-      {/* Bottom nav + FIGHT */}
+      {/* Bottom nav + Family Games */}
       <div className="relative z-20 hub-bottom-nav px-2 sm:px-4 pt-2 shrink-0">
         <div className="relative flex items-end justify-around w-full max-w-none px-1 sm:px-2">
           {BOTTOM_NAV.slice(0, 2).map(item => (
@@ -530,16 +529,14 @@ export default function Dashboard({
           ))}
 
           <button
-            onClick={() => setPage('games')}
+            onClick={() => window.location.assign('?family')}
             className="hub-fight-btn relative -mt-5 sm:-mt-6 w-[4.5rem] h-[4.5rem] sm:w-[5rem] sm:h-[5rem] rounded-full p-0 overflow-hidden active:scale-95 transition-transform z-10"
-            aria-label="Battle"
+            aria-label="Family Games"
           >
-            <img
-              src={fightBtnImg}
-              alt="Battle"
-              className="w-full h-full object-cover pointer-events-none select-none"
-              draggable={false}
-            />
+            <span className="flex flex-col items-center justify-end h-full bg-gradient-to-b from-sky-400 via-amber-100 to-amber-400 pb-2 text-center text-xs font-black text-amber-950 leading-none">
+              <img src="/family/friends.webp" alt="" className="w-full mb-1" />
+              Family<br />Games
+            </span>
           </button>
 
           {BOTTOM_NAV.slice(2).map(item => (

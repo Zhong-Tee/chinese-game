@@ -1,0 +1,169 @@
+import { useState } from 'react'
+import {
+  Users,
+  Layers,
+  Timer,
+  Hourglass,
+  Settings2,
+  Save,
+  UsersRound,
+  Gauge,
+  Repeat2,
+  XCircle,
+  ChevronRight,
+} from 'lucide-react'
+import { defaults, ranges } from '../../supabase/functions/family-game/options'
+import { Header, Friends, Modal } from './Widgets'
+
+const levels = ['สุ่ม', 'ง่าย', 'สบาย ๆ', 'ปานกลาง', 'ยาก', 'ท้าทาย']
+
+export default function Settings({ room, onBack, onSave, busy }) {
+  const [config, set] = useState(room?.settings || defaults)
+  const [advanced, show] = useState(false)
+  const [editing, edit] = useState(null)
+  const change = (key, n) => set({ ...config, [key]: n })
+  function field(key, title, icon = Timer) {
+    const Icon = icon
+    const value = config[key]
+    const [min, max] = ranges[key]
+    const floor = key === 'capacity' ? Math.max(min, room?.players.length || 0) : min
+    const unit = key === 'limit' ? 'ใบ' : key === 'total' ? 'นาที' : 'วินาที'
+    let control
+    if (['capacity', 'deal'].includes(key)) {
+      control = (
+        <div className="fg-step">
+          <button disabled={value <= floor} aria-label={'ลด' + title} onClick={() => change(key, value - 1)}>
+            −
+          </button>
+          <b>{value}</b>
+          <button disabled={value >= max} aria-label={'เพิ่ม' + title} onClick={() => change(key, value + 1)}>
+            +
+          </button>
+        </div>
+      )
+    } else if (['wrong', 'exchange'].includes(key)) {
+      control = (
+        <div className="fg-options">
+          {[0, 1, 2].map((n) => (
+            <button key={n} aria-pressed={n === value} onClick={() => change(key, n)}>
+              {n} ใบ
+            </button>
+          ))}
+        </div>
+      )
+    } else {
+      const options =
+        max <= 10
+          ? Array.from({ length: max - min + 1 }, (_, i) => i + min)
+          : [...new Set([0, 5, 10, 15, 20, 30, 60, 120, value])].sort((a, b) => a - b)
+      control = (
+        <select
+          aria-label={title}
+          value={value}
+          onChange={(e) => {
+            if (e.target.value === 'custom') edit({ key, title, unit, max })
+            else change(key, +e.target.value)
+          }}
+        >
+          {options.map((n) => (
+            <option key={n} value={n}>
+              {key === 'level'
+                ? levels[n]
+                : !n && !['countdown', 'pause'].includes(key)
+                  ? 'ไม่จำกัด'
+                  : n + ' ' + unit}
+            </option>
+          ))}
+          {max > 10 && <option value="custom">กำหนดเอง</option>}
+        </select>
+      )
+    }
+    return (
+      <div className="fg-setting">
+        <Icon />
+        <span>
+          {title}
+          {key === 'capacity' && <small>2–10 คน</small>}
+        </span>
+        {control}
+      </div>
+    )
+  }
+  return (
+    <>
+      {editing && (
+        <Modal close={() => edit(null)}>
+          <form
+            onSubmit={(event) => {
+              event.preventDefault()
+              change(editing.key, Number(new FormData(event.currentTarget).get('duration')))
+              edit(null)
+            }}
+          >
+            <h2>{editing.title}</h2>
+            <label>
+              1–{editing.max} {editing.unit}
+              <input
+                className="fg-duration"
+                name="duration"
+                type="number"
+                inputMode="numeric"
+                defaultValue={config[editing.key] || ''}
+                required
+                min={1}
+                max={editing.max}
+              />
+            </label>
+            <button className="fg-btn" type="submit">
+              บันทึก
+            </button>
+          </form>
+        </Modal>
+      )}
+      <Header
+        title={advanced ? 'ตั้งค่าขั้นสูง' : 'ตั้งค่าห้อง'}
+        back={() => (advanced ? show(false) : onBack())}
+      />
+      <Friends />
+      <section className="fg-paper">
+        {advanced ? (
+          <>
+            <h2>การลงการ์ด</h2>
+            {field('limit', 'ลงได้ครั้งละ', Layers)}
+            {field('wrong', 'ลงผิด', XCircle)}
+            {field('exchange', 'ขอเปลี่ยนผิด', Repeat2)}
+            <h2>เวลา</h2>
+            {field('countdown', 'ก่อนเริ่มเกม')}
+            {field('showWrong', 'แสดงการ์ดผิด')}
+            {field('showSwap', 'ผลเปลี่ยนการ์ด')}
+            {field('pause', 'เปลี่ยนตา')}
+            {field('total', 'เวลารวม')}
+            {field('reconnect', 'รอคนหลุด')}
+            <p className="fg-info">ทายผิด ส่งต่อให้คนถัดไป ไม่ต้องจั่วเพิ่ม</p>
+            <button className="fg-btn" onClick={() => show(false)}>
+              <Save /> บันทึก
+            </button>
+          </>
+        ) : (
+          <>
+            {field('capacity', 'จำนวนผู้เล่น', Users)}
+            {field('deal', 'การ์ดเริ่มต้น', Layers)}
+            {field('level', 'ระดับความยาก', Gauge)}
+            {field('turn', 'เวลาต่อคน')}
+            {field('guess', 'เวลาทายกฎ', Hourglass)}
+            {field('exchange', 'ขอเปลี่ยนผิด', Repeat2)}
+            <button className="fg-setting" onClick={() => show(true)}>
+              <Settings2 />
+              <span>ตั้งค่าเพิ่มเติม</span>
+              <ChevronRight />
+            </button>
+            <button disabled={busy} className="fg-btn" onClick={() => onSave(config)}>
+              <UsersRound />
+              {room ? 'บันทึกการตั้งค่า' : 'สร้างห้อง'}
+            </button>
+          </>
+        )}
+      </section>
+    </>
+  )
+}
