@@ -417,6 +417,9 @@
 .fg-invite .fg-btn {
   font-size: 1em;
 }
+.fg-lobby-heading {
+  flex-wrap: wrap;
+}
 .fg-lobby-heading .fg-link {
   margin: 0;
   padding: 0.55em 0.8em;
@@ -566,11 +569,11 @@
 .fg-board {
   flex: 1;
 }
-.fg-row {
+.fg-board .fg-row {
   position: relative;
   justify-content: center;
 }
-.fg-row button {
+.fg-board .fg-row button {
   font-size: 0.83em;
   position: absolute;
   right: 2px;
