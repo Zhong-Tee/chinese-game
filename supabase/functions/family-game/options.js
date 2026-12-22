@@ -1,3 +1,9 @@
+// Each sheet is a 3×3 grid. Keep existing indices stable for saved profiles and live rooms.
+export const avatarSheets = ['people', 'teens']
+export const avatarsPerSheet = 9
+export const validAvatar = (index) =>
+  Number.isInteger(index) && index >= 0 && index < avatarSheets.length * avatarsPerSheet
+
 export const defaults = {
   capacity: 10,
   deal: 6,

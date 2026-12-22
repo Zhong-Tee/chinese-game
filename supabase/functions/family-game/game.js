@@ -1,4 +1,4 @@
-import { defaults, ranges } from './options.js'
+import { defaults, ranges, validAvatar } from './options.js'
 
 export class GameError extends Error {}
 function check(ok, message = 'คำสั่งไม่ถูกต้อง') {
@@ -61,7 +61,7 @@ function draw(room, n) {
 function player(req, now) {
   const name = typeof req.name === 'string' && req.name.trim()
   check(name && name.length <= 16, 'กรุณาใส่ชื่อเล่นไม่เกิน 16 ตัวอักษร')
-  check(Number.isInteger(req.avatar) && req.avatar >= 0 && req.avatar < 9)
+  check(validAvatar(req.avatar), 'กรุณาเลือกรูปโปรไฟล์อีกครั้ง')
   return {
     name,
     avatar: req.avatar,

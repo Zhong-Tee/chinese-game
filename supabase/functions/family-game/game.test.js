@@ -36,6 +36,23 @@ function game(settings = {}) {
   }
 }
 
+test('family and teen portraits keep their IDs when joining and resuming a room', async () => {
+  const db = memoryRooms()
+  const { data: host } = await dispatch(db, { ...person(1), action: 'create', avatar: 8 })
+  const code = host.code
+  for (const avatar of [-1, 18, 9.5, '9']) {
+    await assert.rejects(dispatch(db, { ...person(2), action: 'join', code, avatar }), /รูปโปรไฟล์/)
+  }
+  for (let avatar = 9; avatar <= 17; avatar++) {
+    await dispatch(db, { ...person(avatar), action: 'join', code, avatar })
+  }
+  const { data } = await dispatch(db, { ...person(1), action: 'sync', code })
+  assert.deepEqual(
+    data.players.map((p) => p.avatar),
+    [8, 9, 10, 11, 12, 13, 14, 15, 16, 17],
+  )
+})
+
 test('80 distinct combinations and every rule permits a next card', () => {
   const cards = Array.from({ length: 80 }, (_, i) => card(i))
   assert.equal(new Set(cards.map((x) => JSON.stringify(x))).size, 80)

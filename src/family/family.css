@@ -281,12 +281,14 @@
   width: 100%;
   aspect-ratio: 1;
   border-radius: 50%;
-  background: #ffefc6 url(/family/people.webp) 0 0/300% 300%;
+  background-color: #ffefc6;
+  background-size: 300% 300%;
   border: 2px solid #fff9e8;
   box-shadow: 0 2px 4px #75350b50;
 }
 .fg-profile button {
   width: 23%;
+  position: relative;
 }
 .fg-profile label {
   width: 73%;
@@ -697,6 +699,43 @@
   max-width: 84px;
   width: 18vw;
   margin: auto;
+}
+.fg-categories {
+  display: flex;
+  margin: 16px auto;
+  padding: 4px;
+  border-radius: 28px;
+  background: #f2d6aa;
+  box-shadow: inset 0 2px 4px #90520d30;
+}
+.fg-categories button {
+  flex: 1;
+  border-radius: inherit;
+  padding: 9px 0;
+}
+.fg-categories button[aria-pressed='true'] {
+  background: linear-gradient(#ffdc73, #ff9918);
+  box-shadow: inset 0 1px 2px #fff, 0 2px 2px #b96318;
+}
+.fg-portraits button {
+  position: relative;
+  border-radius: 50%;
+}
+.fg-portraits button[aria-pressed='true'] {
+  outline: 3px solid #328638;
+}
+.fg-profile button svg.lucide,
+.fg-portraits button svg.lucide {
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  width: 1.6em;
+  height: 1.6em;
+  padding: 3px;
+  background: #328638;
+  color: white;
+  border: 2px solid #fff9e8;
+  border-radius: 50%;
 }
 .fg-portraits {
   display: grid;

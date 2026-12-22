@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, Volume2, VolumeX, X } from 'lucide-react'
+import { avatarSheets, avatarsPerSheet } from '../../supabase/functions/family-game/options'
 
 export function Header({ title, back, right, compact = false }) {
   const [sound, setSound] = useState(() => localStorage.getItem('farm-sound') !== 'off')
@@ -30,11 +31,16 @@ export function Friends() {
 }
 
 export function Avatar({ index }) {
+  const sheet = avatarSheets[Math.floor(index / avatarsPerSheet)]
+  const cell = index % avatarsPerSheet
   return (
     <span
       aria-hidden="true"
       className="fg-avatar"
-      style={{ backgroundPosition: (index % 3) * 50 + '% ' + Math.floor(index / 3) * 50 + '%' }}
+      style={{
+        backgroundImage: `url(/family/${sheet}.webp)`,
+        backgroundPosition: (cell % 3) * 50 + '% ' + Math.floor(cell / 3) * 50 + '%',
+      }}
     />
   )
 }

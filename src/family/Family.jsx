@@ -19,6 +19,7 @@ import { Avatar, Cards, Friends, Header, Modal, Scanner } from './Widgets'
 import Settings from './Settings'
 import Play from './Play'
 import { invitation, inviteLink, useRoom } from './useRoom'
+import { avatarSheets, avatarsPerSheet, validAvatar } from '../../supabase/functions/family-game/options'
 import '@fontsource/mali/700.css'
 import './family.css'
 
@@ -139,12 +140,60 @@ function Help({ close }) {
   )
 }
 
+const portraits = {
+  teens: [
+    'หูฟังสีฟ้า',
+    'ผมม่วงติดดาว',
+    'หมวกแก๊ปขาว',
+    'สปอร์ตสีชมพู',
+    'หมวกไหมพรม',
+    'แว่นสีมิ้นต์',
+    'ผมสีเงิน',
+    'โบเหลือง',
+    'ฮู้ดแดง',
+  ],
+  people: ['หมวกฟาง', 'เสื้อฟ้า', 'ผมมวย', 'หมวกเหลือง', 'คุณตา', 'คุณยาย', 'ผมหยิก', 'ผมแกละ', 'หมวกเขียว'],
+}
+
+function AvatarPicker({ selected, choose, close }) {
+  const [sheet, setSheet] = useState('teens')
+  const offset = avatarSheets.indexOf(sheet) * avatarsPerSheet
+  return (
+    <Modal close={close}>
+      <h2>เลือกรูปโปรไฟล์</h2>
+      <div className="fg-categories" role="group" aria-label="ชุดรูปโปรไฟล์">
+        {Object.keys(portraits).map((key) => (
+          <button key={key} aria-pressed={key === sheet} onClick={() => setSheet(key)}>
+            {key === 'teens' ? 'วัยรุ่น' : 'ครอบครัว'}
+          </button>
+        ))}
+      </div>
+      <div className="fg-portraits">
+        {portraits[sheet].map((label, i) => (
+          <button
+            key={label}
+            aria-label={label}
+            aria-pressed={selected === offset + i}
+            onClick={() => choose(offset + i)}
+          >
+            <Avatar index={offset + i} />
+            {selected === offset + i && <Check />}
+          </button>
+        ))}
+      </div>
+    </Modal>
+  )
+}
+
 export default function Family() {
   const { room, send, clock, busy, error, setError, offline, forget } = useRoom()
   const [screen, go] = useState(invitation ? 'entry' : 'menu')
   const [modal, open] = useState('')
   const [name, setName] = useState(() => localStorage.getItem('farm-name') || '')
-  const [avatar, pick] = useState(() => Number(localStorage.getItem('farm-avatar')) || 0)
+  const [avatar, pick] = useState(() => {
+    const saved = Number(localStorage.getItem('farm-avatar'))
+    return validAvatar(saved) ? saved : 0
+  })
   const [code, setCode] = useState(invitation)
   const audio = useRef(null)
   const close = () => open('')
@@ -173,7 +222,6 @@ export default function Family() {
       return false
     }
     localStorage.setItem('farm-name', name.trim())
-    localStorage.setItem('farm-avatar', avatar)
     return true
   }
   async function save(settings) {
@@ -236,6 +284,7 @@ export default function Family() {
               <div className="fg-profile fg-wood">
                 <button aria-label="เลือกรูปโปรไฟล์" onClick={() => open('avatar')}>
                   <Avatar index={avatar} />
+                  <Camera />
                 </button>
                 <label>
                   ชื่อเล่น
@@ -296,23 +345,15 @@ export default function Family() {
       {modal === 'help' && <Help close={close} />}
       {modal === 'scan' && <Scanner close={close} onRead={scan} />}
       {modal === 'avatar' && (
-        <Modal close={close}>
-          <h2>เลือกตัวละคร</h2>
-          <div className="fg-portraits">
-            {Array.from({ length: 9 }, (_, i) => (
-              <button
-                key={i}
-                aria-label={'ตัวละคร ' + (i + 1)}
-                onClick={() => {
-                  pick(i)
-                  close()
-                }}
-              >
-                <Avatar index={i} />
-              </button>
-            ))}
-          </div>
-        </Modal>
+        <AvatarPicker
+          selected={avatar}
+          close={close}
+          choose={(index) => {
+            pick(index)
+            localStorage.setItem('farm-avatar', index)
+            close()
+          }}
+        />
       )}
       {modal === 'leave' && (
         <Modal close={close}>
