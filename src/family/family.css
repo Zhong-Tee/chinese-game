@@ -417,8 +417,38 @@
 .fg-invite .fg-btn {
   font-size: 1em;
 }
+.fg-lobby-heading .fg-link {
+  margin: 0;
+  padding: 0.55em 0.8em;
+  font-size: 0.9em;
+}
+.fg-lobby-heading h2 {
+  font-size: 1.1em;
+}
+.fg-editor fieldset {
+  min-width: 0;
+}
+.fg-editor .fg-profile {
+  margin-top: 0.8em;
+}
+.fg-editor .fg-avatar {
+  pointer-events: none;
+}
+.fg-editor .fg-profile .fg-avatar {
+  width: 23%;
+}
+.fg-editor .fg-portraits {
+  max-width: min(100%, 42dvh);
+  margin-inline: auto;
+}
+.fg-editor [role='alert'] {
+  color: #a92d10;
+}
+.fg-editor .fg-btn {
+  font-size: 1em;
+}
 .fg-lobby .fg-seats {
-  margin: 1.2em 0;
+  margin: 1em 0;
   row-gap: 14px;
 }
 .fg-seats {
@@ -461,7 +491,7 @@
 .fg-seats .active strong {
   background: #ffdf5c;
 }
-.fg-seats button {
+.fg-seats button:not(.active) {
   border: 2px dashed #ba8653;
   align-self: flex-start;
   aspect-ratio: 1;
@@ -715,7 +745,9 @@
 }
 .fg-categories button[aria-pressed='true'] {
   background: linear-gradient(#ffdc73, #ff9918);
-  box-shadow: inset 0 1px 2px #fff, 0 2px 2px #b96318;
+  box-shadow:
+    inset 0 1px 2px #fff,
+    0 2px 2px #b96318;
 }
 .fg-portraits button {
   position: relative;

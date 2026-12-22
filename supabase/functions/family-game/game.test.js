@@ -174,6 +174,38 @@ test('parallel start requests with the same version apply only once', async () =
   assert.equal((await db.get(code)).state.phase, 'play')
 })
 
+test('lobby edits sync only the requesting seat and preserve readiness and host rights', async () => {
+  const db = memoryRooms()
+  const {
+    data: { code, setup },
+  } = await dispatch(db, { action: 'create', ...person(1) })
+  const call = async (n, action, fields = {}) =>
+    (await dispatch(db, { ...person(n), code, action, ...fields })).data
+  const guest = await call(2, 'join')
+  await call(2, 'ready', { ready: true, setup })
+  const host = await call(1, 'sync')
+  await Promise.all([
+    call(2, 'profile', { id: host.me, name: '  มะลิ  ', avatar: 17 }),
+    call(1, 'profile', { name: 'พ่อ', avatar: 1 }),
+  ])
+  const synced = await call(1, 'sync')
+  assert.deepEqual(
+    synced.players.map(({ id, name, avatar, ready }) => [id, name, avatar, ready]),
+    [
+      [host.me, 'พ่อ', 1, true],
+      [guest.me, 'มะลิ', 17, true],
+    ],
+  )
+  await assert.rejects(call(2, 'profile', { name: ' พ่อ ' }), /ชื่อนี้มีคนใช้แล้ว/)
+  await assert.rejects(call(2, 'profile', { name: '  ' }), /ชื่อเล่น/)
+  await assert.rejects(call(2, 'profile', { name: 'a'.repeat(17) }), /ชื่อเล่น/)
+  await assert.rejects(call(2, 'profile', { avatar: 18 }), /รูปโปรไฟล์/)
+  await assert.rejects(call(3, 'profile'), /ไม่ได้อยู่/)
+  const started = await call(1, 'start', { version: synced.version })
+  assert.equal(started.players[1].avatar, 17)
+  await assert.rejects(call(2, 'profile'), /ห้องรอ/)
+})
+
 test('updated settings invalidate old confirmations', async () => {
   const db = memoryRooms()
   const {

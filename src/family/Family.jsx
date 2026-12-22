@@ -23,11 +23,16 @@ import { avatarSheets, avatarsPerSheet, validAvatar } from '../../supabase/funct
 import '@fontsource/mali/700.css'
 import './family.css'
 
-function Lobby({ room, settings, leave, send, busy, notify }) {
+function Lobby({ room, settings, leave, send, busy, notify, saveProfile, error }) {
+  const [editing, setEditing] = useState(false)
   const { code, players, me } = room
   const host = players[0].id === me
   const ready = players.filter((p) => p.ready).length
-  const myReady = players.find((p) => p.id === me).ready
+  const self = players.find((p) => p.id === me)
+  const edit = () => {
+    notify('')
+    setEditing(true)
+  }
   const link = inviteLink(code)
   async function copy(value) {
     try {
@@ -73,20 +78,37 @@ function Lobby({ room, settings, leave, send, busy, notify }) {
             </button>
           </div>
         </div>
-        <h2>
-          ผู้เล่น {players.length}/{room.settings.capacity}
-        </h2>
+        <div className="fg-row fg-lobby-heading">
+          <h2>
+            ผู้เล่น {players.length}/{room.settings.capacity}
+          </h2>
+          <button className="fg-link" disabled={busy} onClick={edit}>
+            <Pencil />
+            แก้ไขโปรไฟล์
+          </button>
+        </div>
         <div className="fg-seats crowded">
           {Array.from({ length: room.settings.capacity }, (_, i) => {
             const p = players[i]
+            const Seat = p?.id === me ? 'button' : 'div'
             return p ? (
-              <div className={p.id === me ? 'active' : ''} key={p.id}>
+              <Seat
+                key={p.id}
+                {...(p.id === me
+                  ? {
+                      className: 'active',
+                      onClick: edit,
+                      disabled: busy,
+                      'aria-label': 'แก้ไขโปรไฟล์ของ ' + p.name,
+                    }
+                  : {})}
+              >
                 <Avatar index={p.avatar} />
                 {!i && <Crown />}
                 {p.ready && <Check />}
                 <strong>{p.name}</strong>
                 {p.away && <small>รอเน็ต</small>}
-              </div>
+              </Seat>
             ) : (
               <button key={i} aria-label="ชวนเพื่อน" onClick={share}>
                 +
@@ -108,12 +130,22 @@ function Lobby({ room, settings, leave, send, busy, notify }) {
           <button
             className="fg-btn"
             disabled={busy}
-            onClick={() => send('ready', { ready: !myReady, setup: room.setup })}
+            onClick={() => send('ready', { ready: !self.ready, setup: room.setup })}
           >
-            {myReady ? 'ยกเลิกพร้อม' : 'พร้อมเล่น'}
+            {self.ready ? 'ยกเลิกพร้อม' : 'พร้อมเล่น'}
           </button>
         )}
       </section>
+      {editing && (
+        <ProfileEditor
+          self={self}
+          players={players}
+          busy={busy}
+          error={error}
+          save={saveProfile}
+          close={() => setEditing(false)}
+        />
+      )}
     </>
   )
 }
@@ -155,15 +187,14 @@ const portraits = {
   people: ['หมวกฟาง', 'เสื้อฟ้า', 'ผมมวย', 'หมวกเหลือง', 'คุณตา', 'คุณยาย', 'ผมหยิก', 'ผมแกละ', 'หมวกเขียว'],
 }
 
-function AvatarPicker({ selected, choose, close }) {
-  const [sheet, setSheet] = useState('teens')
+function Portraits({ selected, choose, initialSheet = 'teens' }) {
+  const [sheet, setSheet] = useState(initialSheet)
   const offset = avatarSheets.indexOf(sheet) * avatarsPerSheet
   return (
-    <Modal close={close}>
-      <h2>เลือกรูปโปรไฟล์</h2>
+    <>
       <div className="fg-categories" role="group" aria-label="ชุดรูปโปรไฟล์">
         {Object.keys(portraits).map((key) => (
-          <button key={key} aria-pressed={key === sheet} onClick={() => setSheet(key)}>
+          <button type="button" key={key} aria-pressed={key === sheet} onClick={() => setSheet(key)}>
             {key === 'teens' ? 'วัยรุ่น' : 'ครอบครัว'}
           </button>
         ))}
@@ -171,6 +202,7 @@ function AvatarPicker({ selected, choose, close }) {
       <div className="fg-portraits">
         {portraits[sheet].map((label, i) => (
           <button
+            type="button"
             key={label}
             aria-label={label}
             aria-pressed={selected === offset + i}
@@ -181,6 +213,59 @@ function AvatarPicker({ selected, choose, close }) {
           </button>
         ))}
       </div>
+    </>
+  )
+}
+
+function ProfileEditor({ self, players, save, close, busy, error }) {
+  const [name, setName] = useState(self.name)
+  const [avatar, pick] = useState(self.avatar)
+  const trimmed = name.trim()
+  const duplicate = players.some((p) => p.id !== self.id && p.name === trimmed)
+  const invalid = !trimmed ? 'กรุณาใส่ชื่อเล่น' : duplicate ? 'ชื่อนี้มีคนใช้แล้ว' : ''
+  const disabled = busy || !!invalid || (trimmed === self.name && avatar === self.avatar)
+  async function submit(event) {
+    event.preventDefault()
+    if (!disabled && (await save(trimmed, avatar))) close()
+  }
+  return (
+    <Modal
+      close={() => {
+        if (!busy) close()
+      }}
+    >
+      <h2>แก้ไขโปรไฟล์</h2>
+      <form className="fg-editor" onSubmit={submit}>
+        <fieldset disabled={busy}>
+          <div className="fg-profile fg-wood">
+            <Avatar index={avatar} />
+            <label>
+              ชื่อเล่น
+              <input
+                maxLength={16}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                aria-invalid={!!invalid}
+              />
+              <Pencil />
+            </label>
+          </div>
+          <Portraits
+            selected={avatar}
+            choose={pick}
+            initialSheet={avatarSheets[Math.floor(self.avatar / avatarsPerSheet)]}
+          />
+          {(invalid || error) && <p role="alert">{invalid || error}</p>}
+          <div className="fg-actions">
+            <button type="button" className="fg-btn light" onClick={close}>
+              ยกเลิก
+            </button>
+            <button type="submit" className="fg-btn" disabled={disabled}>
+              {busy ? 'กำลังบันทึก…' : 'บันทึก'}
+            </button>
+          </div>
+        </fieldset>
+      </form>
     </Modal>
   )
 }
@@ -228,6 +313,14 @@ export default function Family() {
     const ok = room ? await send('settings', { settings }) : await send('create', { name, avatar, settings })
     if (ok) go('entry')
   }
+  async function saveProfile(name, avatar) {
+    if (!(await send('profile', { name, avatar }))) return false
+    setName(name)
+    pick(avatar)
+    localStorage.setItem('farm-name', name)
+    localStorage.setItem('farm-avatar', avatar)
+    return true
+  }
   const playing = room && ['play', 'guess'].includes(room.phase)
   const settings =
     screen === 'settings' && (!room || (room.phase === 'lobby' && room.players[0].id === room.me))
@@ -239,6 +332,8 @@ export default function Family() {
         ) : room?.phase === 'lobby' ? (
           <Lobby
             room={room}
+            saveProfile={saveProfile}
+            error={offline ? 'กำลังเชื่อมต่อใหม่ กรุณาลองอีกครั้ง' : error}
             busy={busy}
             send={send}
             notify={setError}
@@ -345,15 +440,17 @@ export default function Family() {
       {modal === 'help' && <Help close={close} />}
       {modal === 'scan' && <Scanner close={close} onRead={scan} />}
       {modal === 'avatar' && (
-        <AvatarPicker
-          selected={avatar}
-          close={close}
-          choose={(index) => {
-            pick(index)
-            localStorage.setItem('farm-avatar', index)
-            close()
-          }}
-        />
+        <Modal close={close}>
+          <h2>เลือกรูปโปรไฟล์</h2>
+          <Portraits
+            selected={avatar}
+            choose={(index) => {
+              pick(index)
+              localStorage.setItem('farm-avatar', index)
+              close()
+            }}
+          />
+        </Modal>
       )}
       {modal === 'leave' && (
         <Modal close={close}>

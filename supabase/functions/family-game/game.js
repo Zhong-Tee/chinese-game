@@ -58,13 +58,17 @@ function draw(room, n) {
   })
 }
 
-function player(req, now) {
+function profile(req, players, self) {
   const name = typeof req.name === 'string' && req.name.trim()
   check(name && name.length <= 16, 'กรุณาใส่ชื่อเล่นไม่เกิน 16 ตัวอักษร')
   check(validAvatar(req.avatar), 'กรุณาเลือกรูปโปรไฟล์อีกครั้ง')
+  check(!players.some((other) => other !== self && other.name === name), 'ชื่อนี้มีคนใช้แล้ว')
+  return { name, avatar: req.avatar }
+}
+
+function player(req, now, players = []) {
   return {
-    name,
-    avatar: req.avatar,
+    ...profile(req, players),
     token: req.token,
     id: crypto.randomUUID(),
     seen: now,
@@ -159,6 +163,11 @@ function action(room, p, req, now) {
   const s = room.settings
   const host = p === room.players[0]
   if (req.action === 'leave') return remove(room, p, now)
+  if (req.action === 'profile') {
+    check(room.phase === 'lobby', 'แก้ไขโปรไฟล์ได้เฉพาะในห้องรอ')
+    Object.assign(p, profile(req, room.players, p))
+    return
+  }
   // Multiple guests can confirm readiness at the same time. A settings
   // change invalidates every previous confirmation, even on a slow client.
   if (req.action === 'ready' && room.phase === 'lobby' && !host && typeof req.ready === 'boolean') {
@@ -290,8 +299,7 @@ export function update(room, req, now = Date.now()) {
   if (!p && req.action === 'join') {
     check(room.phase === 'lobby', 'เกมเริ่มแล้ว รอรอบถัดไปนะ')
     check(room.players.length < room.settings.capacity, 'ห้องเต็มแล้ว')
-    p = player(req, now)
-    check(!room.players.some((x) => x.name === p.name), 'ชื่อนี้มีคนใช้แล้ว')
+    p = player(req, now, room.players)
     room.players.push(p)
     changed = true
   }
@@ -303,7 +311,10 @@ export function update(room, req, now = Date.now()) {
   const before = [room.active, room.phase, room.players.length]
   tick(room, now)
   const advanced = before[0] !== room.active || before[1] !== room.phase || before[2] !== room.players.length
-  if (!['sync', 'join', 'create'].includes(req.action) && (!advanced || req.action === 'leave')) {
+  if (
+    !['sync', 'join', 'create'].includes(req.action) &&
+    (!advanced || ['leave', 'profile'].includes(req.action))
+  ) {
     action(room, p, req, now)
     changed = true
   }
