@@ -1,4 +1,5 @@
-import { useState, useRef, useCallback } from 'react'
+import { useState, useCallback } from 'react'
+import { FeedbackContext, useFeedback } from './useFeedback'
 import { QRCodeSVG } from 'qrcode.react'
 import {
   ArrowRight,
@@ -294,27 +295,12 @@ export default function Family() {
     return validAvatar(saved) ? saved : 0
   })
   const [code, setCode] = useState(invitation)
-  const audio = useRef(null)
   const close = () => open('')
   const scan = useCallback((value) => {
     setCode(value)
     open('')
   }, [])
   const leave = () => open('leave')
-  function sound(e) {
-    if (!e.target.closest('button') || localStorage.getItem('farm-sound') === 'off' || !window.AudioContext)
-      return
-    const ctx = (audio.current ??= new AudioContext())
-    const osc = ctx.createOscillator()
-    const gain = ctx.createGain()
-    osc.frequency.setValueAtTime(560, ctx.currentTime)
-    osc.frequency.exponentialRampToValueAtTime(820, ctx.currentTime + 0.09)
-    gain.gain.setValueAtTime(0.055, ctx.currentTime)
-    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.12)
-    osc.connect(gain).connect(ctx.destination)
-    osc.start()
-    osc.stop(ctx.currentTime + 0.12)
-  }
   function profile() {
     if (!name.trim()) {
       setError('ใส่ชื่อเล่นก่อนนะ')
@@ -336,157 +322,160 @@ export default function Family() {
     return true
   }
   const playing = room && ['play', 'guess'].includes(room.phase)
+  const feedback = useFeedback(room, clock, playing)
   const settings =
     screen === 'settings' && (!room || (room.phase === 'lobby' && room.players[0].id === room.me))
   return (
-    <div className="fg-root" onClickCapture={sound}>
-      <main className={'fg-main' + (playing ? ' fg-playing' : '')} key={room?.phase || screen}>
-        {settings ? (
-          <Settings room={room} busy={busy} onSave={save} onBack={() => go('entry')} />
-        ) : room?.phase === 'lobby' ? (
-          <Lobby
-            room={room}
-            saveProfile={saveProfile}
-            error={offline ? 'กำลังเชื่อมต่อใหม่ กรุณาลองอีกครั้ง' : error}
-            busy={busy}
-            send={send}
-            notify={setError}
-            leave={leave}
-            settings={() => go('settings')}
-          />
-        ) : room ? (
-          <Play room={room} clock={clock} send={send} busy={busy} onLeave={leave} />
-        ) : screen === 'menu' ? (
-          <>
-            <Header title="Family Games" back={() => location.assign(location.pathname)} />
-            <section className="fg-feature fg-wood">
-              <div className="fg-meadow">
-                <h2>ใครไม่รู้</h2>
-                <span>
-                  <Users /> 2–10 คน
-                </span>
-                <Friends />
-                <Cards cards={[0, 26, 52, 78]} />
-              </div>
-              <button className="fg-btn" onClick={() => go('entry')}>
-                <Triangle fill="currentColor" />
-                เล่นเกม
-              </button>
-            </section>
-            <div className="fg-soon">
-              {['🥕', '🌽'].map((icon) => (
-                <div className="fg-wood" key={icon}>
+    <FeedbackContext value={feedback}>
+      <div className="fg-root" onClickCapture={feedback.interact}>
+        <main className={'fg-main' + (playing ? ' fg-playing' : '')} key={room?.phase || screen}>
+          {settings ? (
+            <Settings room={room} busy={busy} onSave={save} onBack={() => go('entry')} />
+          ) : room?.phase === 'lobby' ? (
+            <Lobby
+              room={room}
+              saveProfile={saveProfile}
+              error={offline ? 'กำลังเชื่อมต่อใหม่ กรุณาลองอีกครั้ง' : error}
+              busy={busy}
+              send={send}
+              notify={setError}
+              leave={leave}
+              settings={() => go('settings')}
+            />
+          ) : room ? (
+            <Play room={room} clock={clock} send={send} busy={busy} onLeave={leave} />
+          ) : screen === 'menu' ? (
+            <>
+              <Header title="Family Games" back={() => location.assign(location.pathname)} />
+              <section className="fg-feature fg-wood">
+                <div className="fg-meadow">
+                  <h2>ใครไม่รู้</h2>
                   <span>
-                    {icon}
-                    <LockKeyhole />
+                    <Users /> 2–10 คน
                   </span>
-                  เร็ว ๆ นี้
+                  <Friends />
+                  <Cards cards={[0, 26, 52, 78]} />
                 </div>
-              ))}
-            </div>
-          </>
-        ) : (
-          <>
-            <Header title="ใครไม่รู้" back={() => go('menu')} />
-            <Friends />
-            <section className="fg-paper fg-entry">
-              <div className="fg-profile fg-wood">
-                <button aria-label="เลือกรูปโปรไฟล์" onClick={() => open('avatar')}>
-                  <Avatar index={avatar} />
-                  <Camera />
+                <button className="fg-btn" onClick={() => go('entry')}>
+                  <Triangle fill="currentColor" />
+                  เล่นเกม
                 </button>
-                <label>
-                  ชื่อเล่น
-                  <input
-                    maxLength={16}
-                    placeholder="ใส่ชื่อเล่น"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                  />
-                  <Pencil />
-                </label>
+              </section>
+              <div className="fg-soon">
+                {['🥕', '🌽'].map((icon) => (
+                  <div className="fg-wood" key={icon}>
+                    <span>
+                      {icon}
+                      <LockKeyhole />
+                    </span>
+                    เร็ว ๆ นี้
+                  </div>
+                ))}
               </div>
-              <button className="fg-btn" disabled={busy} onClick={() => profile() && go('settings')}>
-                <UserPlus />
-                สร้างห้อง
-              </button>
-              <div className="fg-or">หรือ</div>
-              <h2>เข้าร่วมห้อง</h2>
-              <input
-                className="fg-digits"
-                type="text"
-                inputMode="numeric"
-                aria-label="รหัสห้อง 6 หลัก"
-                placeholder="------"
-                value={code}
-                onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-              />
-              <button
-                className="fg-btn mint"
-                disabled={busy || code.length !== 6}
-                onClick={() => profile() && send('join', { name, avatar, code })}
-              >
-                <ArrowRight />
-                เข้าห้อง
-              </button>
-              <button className="fg-btn light" onClick={() => open('scan')}>
-                <Camera />
-                สแกน QR Code
-              </button>
-              <button className="fg-link" onClick={() => open('help')}>
-                <BookOpen />
-                วิธีเล่น
-              </button>
-            </section>
-          </>
+            </>
+          ) : (
+            <>
+              <Header title="ใครไม่รู้" back={() => go('menu')} />
+              <Friends />
+              <section className="fg-paper fg-entry">
+                <div className="fg-profile fg-wood">
+                  <button aria-label="เลือกรูปโปรไฟล์" onClick={() => open('avatar')}>
+                    <Avatar index={avatar} />
+                    <Camera />
+                  </button>
+                  <label>
+                    ชื่อเล่น
+                    <input
+                      maxLength={16}
+                      placeholder="ใส่ชื่อเล่น"
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                    />
+                    <Pencil />
+                  </label>
+                </div>
+                <button className="fg-btn" disabled={busy} onClick={() => profile() && go('settings')}>
+                  <UserPlus />
+                  สร้างห้อง
+                </button>
+                <div className="fg-or">หรือ</div>
+                <h2>เข้าร่วมห้อง</h2>
+                <input
+                  className="fg-digits"
+                  type="text"
+                  inputMode="numeric"
+                  aria-label="รหัสห้อง 6 หลัก"
+                  placeholder="------"
+                  value={code}
+                  onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                />
+                <button
+                  className="fg-btn mint"
+                  disabled={busy || code.length !== 6}
+                  onClick={() => profile() && send('join', { name, avatar, code })}
+                >
+                  <ArrowRight />
+                  เข้าห้อง
+                </button>
+                <button className="fg-btn light" onClick={() => open('scan')}>
+                  <Camera />
+                  สแกน QR Code
+                </button>
+                <button className="fg-link" onClick={() => open('help')}>
+                  <BookOpen />
+                  วิธีเล่น
+                </button>
+              </section>
+            </>
+          )}
+        </main>
+        {offline && (
+          <button className="fg-toast" onClick={leave}>
+            กำลังเชื่อมต่อใหม่ · ออกจากห้อง
+          </button>
         )}
-      </main>
-      {offline && (
-        <button className="fg-toast" onClick={leave}>
-          กำลังเชื่อมต่อใหม่ · ออกจากห้อง
-        </button>
-      )}
-      {error && (
-        <div className="fg-toast" role="status">
-          {error}
-        </div>
-      )}
-      {modal === 'help' && <Help close={close} />}
-      {modal === 'scan' && <Scanner close={close} onRead={scan} />}
-      {modal === 'avatar' && (
-        <Modal close={close}>
-          <h2>เลือกรูปโปรไฟล์</h2>
-          <Portraits
-            selected={avatar}
-            choose={(index) => {
-              pick(index)
-              localStorage.setItem('farm-avatar', index)
-              close()
-            }}
-          />
-        </Modal>
-      )}
-      {modal === 'leave' && (
-        <Modal close={close}>
-          <h2>ออกจากห้อง?</h2>
-          <p>ถ้าเหลือคนเดียว เกมจะกลับไปห้องรอ</p>
-          <button className="fg-btn" onClick={close}>
-            เล่นต่อ
-          </button>
-          <button
-            className="fg-btn mint"
-            disabled={busy}
-            onClick={async () => {
-              if (offline) forget()
-              else await send('leave')
-              close()
-              go('entry')
-            }}
-          >
-            ออกจากห้อง
-          </button>
-        </Modal>
-      )}
-    </div>
+        {error && (
+          <div className="fg-toast" role="status">
+            {error}
+          </div>
+        )}
+        {modal === 'help' && <Help close={close} />}
+        {modal === 'scan' && <Scanner close={close} onRead={scan} />}
+        {modal === 'avatar' && (
+          <Modal close={close}>
+            <h2>เลือกรูปโปรไฟล์</h2>
+            <Portraits
+              selected={avatar}
+              choose={(index) => {
+                pick(index)
+                localStorage.setItem('farm-avatar', index)
+                close()
+              }}
+            />
+          </Modal>
+        )}
+        {modal === 'leave' && (
+          <Modal close={close}>
+            <h2>ออกจากห้อง?</h2>
+            <p>ถ้าเหลือคนเดียว เกมจะกลับไปห้องรอ</p>
+            <button className="fg-btn" onClick={close}>
+              เล่นต่อ
+            </button>
+            <button
+              className="fg-btn mint"
+              disabled={busy}
+              onClick={async () => {
+                if (offline) forget()
+                else await send('leave')
+                close()
+                go('entry')
+              }}
+            >
+              ออกจากห้อง
+            </button>
+          </Modal>
+        )}
+      </div>
+    </FeedbackContext>
   )
 }

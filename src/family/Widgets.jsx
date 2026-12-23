@@ -1,12 +1,28 @@
-import { useEffect, useRef, useState } from 'react'
-import { ArrowLeft, Volume2, VolumeX, X } from 'lucide-react'
+import { useContext, useEffect, useRef, useState } from 'react'
+import { ArrowLeft, Volume2, VolumeX, Music, Vibrate, X } from 'lucide-react'
+import { FeedbackContext } from './useFeedback'
 import { avatarSheets, avatarsPerSheet } from '../../supabase/functions/family-game/options'
 
 export function Header({ title, back, right, compact = false }) {
-  const [sound, setSound] = useState(() => localStorage.getItem('farm-sound') !== 'off')
-  function toggle() {
-    localStorage.setItem('farm-sound', sound ? 'off' : 'on')
-    setSound(!sound)
+  const [editing, edit] = useState(false)
+  const { preferences, toggle } = useContext(FeedbackContext)
+  function option(key, label, icon) {
+    const Icon = icon
+    const muted = key === 'music' && !preferences.sound
+    return (
+      <button
+        className="fg-setting"
+        role="switch"
+        aria-label={label}
+        aria-checked={!muted && preferences[key]}
+        disabled={muted}
+        onClick={() => toggle(key)}
+      >
+        <Icon />
+        <span>{label}</span>
+        <b className="fg-switch">{!muted && preferences[key] ? 'เปิด' : 'ปิด'}</b>
+      </button>
+    )
   }
   return (
     <header className={'fg-top' + (compact ? ' compact' : '')}>
@@ -18,9 +34,25 @@ export function Header({ title, back, right, compact = false }) {
         {title}
       </h1>
       {right || (
-        <button className="fg-wood fg-circle" onClick={toggle} aria-label={sound ? 'ปิดเสียง' : 'เปิดเสียง'}>
-          {sound ? <Volume2 /> : <VolumeX />}
+        <button className="fg-wood fg-circle" onClick={() => edit(true)} aria-label="เสียงและการแจ้งเตือน">
+          {preferences.sound ? <Volume2 /> : <VolumeX />}
         </button>
+      )}
+      {editing && (
+        <Modal close={() => edit(false)}>
+          <h2>เสียงและการแจ้งเตือน</h2>
+          {option('sound', 'เสียงทั้งหมด', Volume2)}
+          {option('music', 'ดนตรีขณะเล่น', Music)}
+          {typeof navigator.vibrate === 'function' ? (
+            option('vibration', 'สั่นเมื่อถึงตา', Vibrate)
+          ) : (
+            <p className="fg-level">เบราว์เซอร์นี้ไม่รองรับการสั่น</p>
+          )}
+          <p className="fg-info">เมื่อถึงตาจะมีป้ายเตือน{preferences.sound && 'พร้อมเสียง'}ในเกม</p>
+          <button className="fg-btn" onClick={() => edit(false)}>
+            เรียบร้อย
+          </button>
+        </Modal>
       )}
     </header>
   )

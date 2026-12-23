@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "eslint .",
-    "test": "node --test src/utils/math/questionGenerators.test.js src/utils/flashcardProgress.test.js src/utils/bookWords.test.js src/utils/conversation.test.js supabase/functions/family-game/game.test.js",
+    "test": "node --test src/utils/math/questionGenerators.test.js src/utils/flashcardProgress.test.js src/utils/bookWords.test.js src/utils/conversation.test.js src/family/feedback.test.js supabase/functions/family-game/game.test.js",
     "preview": "vite preview"
   },
   "dependencies": {

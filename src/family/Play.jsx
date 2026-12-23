@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Clock, Maximize2, Shuffle, Layers, Trophy, RotateCcw, House } from 'lucide-react'
+import { BellRing, Clock, Maximize2, Shuffle, Layers, Trophy, RotateCcw, House } from 'lucide-react'
+import { turnKey } from './feedback'
 import { Header, Avatar, Cards, Modal, Friends } from './Widgets'
 
 function timeLabel(deadline, now) {
@@ -61,7 +62,7 @@ function Notice({ room, now, active }) {
   )
 }
 
-function Turn({ room, clock, send, busy }) {
+function Turn({ room, clock, send, busy, myTurn, prompt }) {
   const [selection, set] = useState([])
   const [index, choose] = useState(-1)
   const [full, expand] = useState(false)
@@ -84,13 +85,13 @@ function Turn({ room, clock, send, busy }) {
             <div key={p.id} className={p.id === active ? 'active' : ''}>
               <Avatar index={p.avatar} />
               <strong>{p.id === me ? 'คุณ' : p.name}</strong>
-              <small>{p.away ? 'รอเน็ต' : p.count + ' ใบ'}</small>
+              <small className={p.away ? 'fg-away' : 'fg-count'}>{p.away ? 'รอเน็ต' : p.count + ' ใบ'}</small>
             </div>
           ))}
         </div>
       )}
-      <div className="fg-turn fg-wood">
-        <strong>{mine ? 'ตาคุณ' : 'ตา ' + current.name}</strong>
+      <div className={'fg-turn fg-wood' + (myTurn ? ' fg-mine' : '')}>
+        <strong>{myTurn ? prompt : mine ? 'เตรียมตัว' : 'ตา ' + current.name}</strong>
         <span>
           <Clock />
           {timeLabel(until, Math.max(unlock, clock))}
@@ -242,10 +243,18 @@ export default function Play({ room, onLeave, ...props }) {
         </section>
       </>
     )
+  const myTurn = turnKey(room, props.clock)
+  const prompt = phase === 'guess' ? 'ถึงตาคุณทายกฎแล้ว' : 'ถึงตาคุณแล้ว'
   return (
     <>
       <Header title={phase === 'guess' ? 'ทายกฎลับ' : 'ใครไม่รู้'} back={onLeave} compact />
-      <Turn key={room.version} room={room} {...props} />
+      {myTurn && (
+        <div key={myTurn} role="status" className="fg-turn-alert">
+          <BellRing />
+          {prompt}
+        </div>
+      )}
+      <Turn key={room.version} room={room} myTurn={myTurn} prompt={prompt} {...props} />
     </>
   )
 }
