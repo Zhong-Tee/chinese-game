@@ -803,6 +803,57 @@
 .fg-shade {
   background: #29140295;
 }
+.fg-dialog.fg-turn-popup {
+  width: min(86%, 340px);
+  padding: 24px 20px 20px;
+  background: radial-gradient(ellipse at 50% 15%, #fffdf4, #fff2d2 65%, #ffdfa1);
+}
+.fg-turn-portrait {
+  width: 5.2em;
+  position: relative;
+  margin: 0 auto 0.6em;
+}
+.fg-playing .fg-turn-portrait .fg-avatar {
+  width: 100%;
+  max-width: none;
+  outline: 4px solid #ffca36;
+}
+.fg-turn-portrait svg.lucide {
+  position: absolute;
+  bottom: -3px;
+  right: -7px;
+  padding: 0.35em;
+  width: 2.1em;
+  height: 2.1em;
+  border-radius: 50%;
+  color: #ffdf5c;
+  background: #126349;
+  border: 2px solid #fff;
+}
+.fg-turn-popup > strong {
+  color: #8b5025;
+  overflow-wrap: anywhere;
+}
+.fg-turn-popup h2 {
+  color: #116348;
+  font-size: 1.55em;
+  margin: 0.1em auto;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .fg-turn-popup[open] {
+    animation: fg-turn-pop 220ms ease-out;
+  }
+}
+@keyframes fg-turn-pop {
+  from {
+    transform: translateY(16px) scale(0.94);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
 .fg-shade,
 .fg-toast {
   position: fixed;

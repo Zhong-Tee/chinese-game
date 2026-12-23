@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useContext, useState } from 'react'
 import { BellRing, Clock, Maximize2, Shuffle, Layers, Trophy, RotateCcw, House } from 'lucide-react'
 import { turnKey } from './feedback'
+import { FeedbackContext } from './useFeedback'
 import { Header, Avatar, Cards, Modal, Friends } from './Widgets'
 
 function timeLabel(deadline, now) {
@@ -59,6 +60,39 @@ function Notice({ room, now, active }) {
         <b>เริ่มใน {Math.ceil((room.unlock - now) / 1000)} วินาที</b>
       </div>
     </div>
+  )
+}
+
+function TurnAlert({ room, prompt, clock }) {
+  const { preferences } = useContext(FeedbackContext)
+  const deadline = Math.min(room.until || Infinity, room.end || Infinity)
+  const [started] = useState(clock)
+  const [popup] = useState(preferences.popup && deadline - started >= 5000)
+  const [closed, dismiss] = useState(false)
+  if (!popup)
+    return (
+      <div role="status" className="fg-turn-alert">
+        <BellRing />
+        {prompt}
+      </div>
+    )
+  const timed = Number.isFinite(deadline)
+  if (closed || (timed && clock - started >= Math.min(2000, (deadline - started) / 5))) return null
+  const player = room.players.find((p) => p.id === room.me)
+  const close = () => dismiss(true)
+  return (
+    <Modal close={close} className="fg-turn-popup" label={prompt}>
+      <div className="fg-turn-portrait">
+        <Avatar index={player.avatar} />
+        <BellRing aria-hidden="true" />
+      </div>
+      <strong>{player.name}</strong>
+      <h2>{prompt}</h2>
+      {timed && <p>เหลือเวลา {timeLabel(deadline, clock)}</p>}
+      <button className="fg-btn mint" onClick={close}>
+        {room.phase === 'guess' ? 'ไปทายกฎ' : 'ไปเลือกไพ่'}
+      </button>
+    </Modal>
   )
 }
 
@@ -248,12 +282,7 @@ export default function Play({ room, onLeave, ...props }) {
   return (
     <>
       <Header title={phase === 'guess' ? 'ทายกฎลับ' : 'ใครไม่รู้'} back={onLeave} compact />
-      {myTurn && (
-        <div key={myTurn} role="status" className="fg-turn-alert">
-          <BellRing />
-          {prompt}
-        </div>
-      )}
+      {myTurn && <TurnAlert key={myTurn} room={room} prompt={prompt} clock={props.clock} />}
       <Turn key={room.version} room={room} myTurn={myTurn} prompt={prompt} {...props} />
     </>
   )

@@ -1,5 +1,5 @@
 import { useContext, useEffect, useRef, useState } from 'react'
-import { ArrowLeft, Volume2, VolumeX, Music, Vibrate, X } from 'lucide-react'
+import { ArrowLeft, BellRing, AudioLines, Volume2, VolumeX, Music, Vibrate, X } from 'lucide-react'
 import { FeedbackContext } from './useFeedback'
 import { avatarSheets, avatarsPerSheet } from '../../supabase/functions/family-game/options'
 
@@ -8,7 +8,7 @@ export function Header({ title, back, right, compact = false }) {
   const { preferences, toggle } = useContext(FeedbackContext)
   function option(key, label, icon) {
     const Icon = icon
-    const muted = key === 'music' && !preferences.sound
+    const muted = (key === 'music' || key === 'effects') && !preferences.sound
     return (
       <button
         className="fg-setting"
@@ -43,12 +43,16 @@ export function Header({ title, back, right, compact = false }) {
           <h2>เสียงและการแจ้งเตือน</h2>
           {option('sound', 'เสียงทั้งหมด', Volume2)}
           {option('music', 'ดนตรีขณะเล่น', Music)}
+          {option('effects', 'เสียงลงไพ่ถูกและผิด', AudioLines)}
+          {option('popup', 'ป๊อปอัปเมื่อถึงตา', BellRing)}
           {typeof navigator.vibrate === 'function' ? (
             option('vibration', 'สั่นเมื่อถึงตา', Vibrate)
           ) : (
             <p className="fg-level">เบราว์เซอร์นี้ไม่รองรับการสั่น</p>
           )}
-          <p className="fg-info">เมื่อถึงตาจะมีป้ายเตือน{preferences.sound && 'พร้อมเสียง'}ในเกม</p>
+          <p className="fg-info">
+            {preferences.popup ? 'ห้องจับเวลาจะปิดป๊อปอัปให้อัตโนมัติ' : 'เมื่อถึงตาจะแสดงป้ายเล็กด้านบน'}
+          </p>
           <button className="fg-btn" onClick={() => edit(false)}>
             เรียบร้อย
           </button>
@@ -118,7 +122,7 @@ export function Cards({ cards, pick, selection = [], latest = false, highlight, 
   )
 }
 
-export function Modal({ children, close }) {
+export function Modal({ children, close, label, className = '' }) {
   const dialog = useRef(null)
   useEffect(() => {
     const el = dialog.current
@@ -127,7 +131,8 @@ export function Modal({ children, close }) {
   }, [])
   return (
     <dialog
-      className="fg-dialog fg-paper"
+      className={'fg-dialog fg-paper ' + className}
+      aria-label={label}
       ref={dialog}
       onCancel={(e) => {
         e.preventDefault()

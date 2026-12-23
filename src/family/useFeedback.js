@@ -1,16 +1,19 @@
-import { createContext, useEffect, useState } from 'react'
-import { createFeedback, turnKey } from './feedback'
+import { createContext, useEffect, useRef, useState } from 'react'
+import { createFeedback, playResult, turnKey } from './feedback'
 
 export const FeedbackContext = createContext(null)
 
 export function useFeedback(room, clock, playing) {
   const [audio] = useState(createFeedback)
+  const previousRoom = useRef(null)
   const [preferences, setPreferences] = useState(() => ({
     sound: localStorage.getItem('farm-sound') !== 'off',
     music: localStorage.getItem('farm-music') !== 'off',
+    effects: localStorage.getItem('farm-effects') !== 'off',
+    popup: localStorage.getItem('farm-popup') !== 'off',
     vibration: localStorage.getItem('farm-vibration') !== 'off',
   }))
-  const { sound, music, vibration } = preferences
+  const { sound, music, vibration, effects } = preferences
   const key = turnKey(room, clock)
   const [visible, setVisible] = useState(!document.hidden)
   useEffect(() => {
@@ -25,6 +28,16 @@ export function useFeedback(room, clock, playing) {
   useEffect(() => {
     audio.music(Boolean(visible && playing && sound && music))
   }, [audio, visible, playing, sound, music])
+
+  useEffect(() => {
+    audio.effects(Boolean(visible && playing && sound && effects))
+  }, [audio, visible, playing, sound, effects])
+
+  useEffect(() => {
+    const result = playResult(previousRoom.current, room)
+    previousRoom.current = room
+    if (result) void audio.playEffect(result)
+  }, [audio, room])
 
   useEffect(() => {
     if (visible) audio.notify(key, sound, vibration)

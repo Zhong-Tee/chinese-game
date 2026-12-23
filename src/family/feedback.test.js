@@ -1,6 +1,79 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createFeedback, turnKey } from './feedback.js'
+import { createFeedback, playResult, turnKey } from './feedback.js'
+
+test('result sounds follow confirmed plays, including empty hands and zero-pause rooms', () => {
+  const before = {
+    channel: 'a',
+    version: 2,
+    phase: 'play',
+    active: 'me',
+    unlock: 5,
+    board: [5],
+    players: [{ id: 'me', count: 2 }],
+  }
+  const next = { ...before, version: 3, active: 'other', unlock: 8 }
+  const failed = { ...next, notice: { kind: 'invalid' } }
+  assert.equal(playResult(before, failed), 'incorrect')
+  assert.equal(playResult(failed, { ...failed }), null)
+  assert.equal(playResult(failed, { ...failed, version: 4 }), null)
+  assert.equal(playResult(null, failed), null)
+  assert.equal(playResult(before, { ...next, notice: { kind: 'pass' } }), 'correct')
+  assert.equal(playResult(before, { ...next, board: [5, 2], players: [{ id: 'me', count: 1 }] }), 'correct')
+  assert.equal(
+    playResult(before, {
+      ...next,
+      phase: 'guess',
+      active: 'me',
+      board: [5, 2, 3],
+      players: [{ id: 'me', count: 0 }],
+    }),
+    'correct',
+  )
+  assert.equal(playResult(before, { ...next, board: [5, 2] }), null)
+  for (const kind of ['timeout', 'swap', 'denied', 'miss'])
+    assert.equal(playResult(before, { ...next, notice: { kind } }), null)
+})
+
+test('correct and incorrect clips load once and respect the effects switch without music', async (t) => {
+  const originalWindow = globalThis.window
+  const sounds = []
+  class AudioContext {
+    state = 'running'
+    currentTime = 1
+    decodeAudioData(data) {
+      return data
+    }
+    createGain() {
+      return { gain: {}, connect() {} }
+    }
+    createBufferSource() {
+      return {
+        connect: (node) => node,
+        start() {
+          sounds.push(this.buffer)
+        },
+      }
+    }
+  }
+  t.after(() => {
+    if (originalWindow) globalThis.window = originalWindow
+    else delete globalThis.window
+  })
+  globalThis.window = { AudioContext }
+  const fetchClip = t.mock.method(globalThis, 'fetch', async (url) => ({ ok: true, arrayBuffer: () => url }))
+  const audio = createFeedback()
+  audio.effects(true)
+  audio.interact(false)
+  await audio.playEffect('correct')
+  await audio.playEffect('incorrect')
+  audio.effects(false)
+  await audio.playEffect('incorrect')
+  audio.effects(true)
+  await audio.playEffect('correct')
+  assert.deepEqual(sounds, ['/family/correct.mp3', '/family/incorrect.mp3', '/family/correct.mp3'])
+  assert.equal(fetchClip.mock.callCount(), 2)
+})
 
 const room = { channel: 'a', phase: 'play', me: 'one', active: 'one', unlock: 100, until: 200, end: 0 }
 
